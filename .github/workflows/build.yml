@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_APP_TITLE: "Genshin Impact Wish Simulator"
+      VITE_DESCRIPTION: "Simulate gacha with no cost on the latest banner."
+      VITE_HOST: "http://domain.com"
+      VITE_API_HOST: "https://api.wishsimulator.app/"
+      VITE_GOOGLE_API_KEY: ""
+      VITE_GOOGLE_CLIENT_ID: ""
+      VITE_IBB_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build (adapter-node)
+        run: npm run build
+      - name: Inspect output
+        run: ls -la build && ls -la build/client | head -20
+      - name: Prune dev dependencies
+        run: npm prune --omit=dev
+      - name: Package runtime
+        run: tar czf genshin-wish-sim-runtime.tar.gz build node_modules package.json
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: genshin-wish-sim-runtime
+          path: genshin-wish-sim-runtime.tar.gz
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          git tag -f "$TAG"
+          git push --force origin "$TAG"
+          gh release create "$TAG" genshin-wish-sim-runtime.tar.gz \
+            --title "$TAG" --notes "runtime bundle for genshin-wish-sim" || true
