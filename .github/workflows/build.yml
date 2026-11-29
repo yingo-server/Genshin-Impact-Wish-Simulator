@@ -32,6 +32,16 @@ jobs:
         run: npm run build
       - name: Inspect output
         run: ls -la build && ls -la build/client | head -20
+      - name: Collect PWA service worker
+        run: |
+          echo "sw candidates:"
+          find . -path ./node_modules -prune -o -name 'sw.js' -print || true
+          for f in $(find . -path ./node_modules -prune -o -name 'sw.js' -print); do
+            if [ "$f" != "./build/client/sw.js" ]; then
+              cp -f "$f" build/client/sw.js && echo "copied $f -> build/client/sw.js"
+            fi
+          done
+          ls -la build/client/sw.js || echo "WARNING: sw.js missing"
       - name: Prune dev dependencies
         run: npm prune --omit=dev
       - name: Package runtime
